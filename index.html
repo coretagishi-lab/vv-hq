@@ -193,14 +193,14 @@ function render() {
   const LP = R.lp;
 
   $("#app").innerHTML = `
-  <header class="top"><div class="ttl"><h1>Vぶい 運営レポート</h1><span class="at">${esc(md(R.from))}〜${esc(md(R.to))}（日本時間）・${new Date(R.at).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} 時点</span></div>
-    <div class="ctl"><div class="seg">${[7, 30, 90, 365].map((d) => `<button data-days="${d}" class="${ST.days === d ? "on" : ""}">${d === 365 ? "1年" : d + "日"}</button>`).join("")}</div>
+  <header class="top"><div class="ttl"><h1>Vぶい 運営レポート</h1><span class="at">${esc(R.from === R.to ? md(R.to) : md(R.from) + "〜" + md(R.to))}（日本時間）・${new Date(R.at).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} 時点</span></div>
+    <div class="ctl"><div class="seg">${[1, -1, 7, 30, 90, 365].map((d) => `<button data-days="${d}" class="${ST.days === d ? "on" : ""}">${{ 1: "今日", "-1": "昨日", 365: "1年" }[d] || d + "日"}</button>`).join("")}</div>
       <label class="chk"><input type="checkbox" data-excl ${ST.excl ? "checked" : ""}> 運営・テスト用アカウントを外す</label></div>
     <nav class="nav"><a href="#s-sum">まとめ</a><a href="#s-acc">アクセス</a><a href="#s-reg">登録</a><a href="#s-liv">ライバー</a><a href="#s-lis">リスナー</a><a href="#s-money">ギフト・売上</a><a href="#s-acq">集客</a><a href="#s-lp">VTuber向けLP</a><a href="#s-api">API</a></nav></header>
 
   <section class="sec" id="s-sum"><h2>まとめ</h2><p class="lead">選んだ期間の合計です（「累計」とあるものは、始めてからの合計）。</p><div class="tiles">
-    ${tile("訪問（のべ）", nf(sum(D, "visits")), `直近7日 ${nf(sum(last7, "visits"))}`)}
-    ${tile("新しく来た端末", nf(sum(D, "new_uv")), `直近7日 ${nf(sum(last7, "new_uv"))}`)}
+    ${tile("訪問（のべ）", nf(sum(D, "visits")), D.length > 7 ? `直近7日 ${nf(sum(last7, "visits"))}` : "")}
+    ${tile("新しく来た端末", nf(sum(D, "new_uv")), D.length > 7 ? `直近7日 ${nf(sum(last7, "new_uv"))}` : "")}
     ${tile("リスナー登録（累計）", nf(Ls.total), `期間内 +${nf(sum(D, "new_lis"))}`)}
     ${tile("本人登録ライバー（累計）", nf(reg), `期間内 +${nf(sum(D, "new_liv"))}`)}
     ${tile("VVでの配信", nf(sum(D, "vv_streams")) + "回", `直近7日に配信した人 ${nf(F.vv7d)}人`)}
