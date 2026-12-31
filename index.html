@@ -101,6 +101,9 @@ details.tv{margin-top:6px}details.tv summary{cursor:pointer;color:var(--muted);f
 #gate{max-width:420px;margin:80px auto;text-align:center;line-height:1.8}
 .spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--s1);border-radius:50%;animation:sp 1s linear infinite;margin:0 auto 10px}
 @keyframes sp{to{transform:rotate(360deg)}}
+.pbtn{font:700 15px var(--f);padding:11px 20px;border-radius:999px;border:0;background:var(--s1);color:#fff;cursor:pointer;min-height:44px}.pbtn[disabled]{opacity:.45;cursor:default}.pbtn.sm{font-size:13px;padding:6px 14px;min-height:34px}.pbtn.gray{background:var(--chip);color:var(--ink)}
+.pmsg{border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.7;margin:10px 0;background:var(--surface)}.pmsg.ng{border-color:var(--bad)}.pmsg.ok{border-color:var(--good)}
+.prow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
 </style>
 </head>
 <body>
@@ -203,7 +206,7 @@ function render() {
   <header class="top"><div class="ttl"><h1>Vぶい 運営レポート</h1><span class="at">${esc(R.from === R.to ? md(R.to) : md(R.from) + "〜" + md(R.to))}（日本時間）・${new Date(R.at).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} 時点</span></div>
     <div class="ctl"><div class="seg">${[1, -1, 7, 30, 90, 365].map((d) => `<button data-days="${d}" class="${ST.days === d ? "on" : ""}">${{ 1: "今日", "-1": "昨日", 365: "1年" }[d] || d + "日"}</button>`).join("")}</div>
       <label class="chk"><input type="checkbox" data-excl ${ST.excl ? "checked" : ""}> 運営・テスト用アカウントを外す</label></div>
-    <nav class="nav"><a href="#s-sum">まとめ</a><a href="#s-acc">アクセス</a><a href="#s-reg">登録</a><a href="#s-liv">ライバー</a><a href="#s-lis">リスナー</a><a href="#s-money">ギフト・売上</a><a href="#s-acq">集客</a><a href="#s-lp">VTuber向けLP</a><a href="#s-heat">ヒートマップ</a><a href="#s-api">API</a></nav></header>
+    <nav class="nav"><a href="#s-sum">まとめ</a><a href="#s-acc">アクセス</a><a href="#s-reg">登録</a><a href="#s-liv">ライバー</a><a href="#s-lis">リスナー</a><a href="#s-pay">振込</a><a href="#s-money">ギフト・売上</a><a href="#s-acq">集客</a><a href="#s-lp">VTuber向けLP</a><a href="#s-heat">ヒートマップ</a><a href="#s-api">API</a></nav></header>
 
   <section class="sec" id="s-sum"><h2>まとめ</h2><p class="lead">選んだ期間の合計です（「累計」とあるものは、始めてからの合計）。</p><div class="tiles">
     ${tile("訪問（のべ）", nf(sum(D, "visits")), D.length > 7 ? `直近7日 ${nf(sum(last7, "visits"))}` : "")}
@@ -282,6 +285,8 @@ function render() {
       ${card("推し登録（毎日）", "", chart(D, [{ k: "oshi", l: "推し登録", c: C1 }], { bar: true }))}
     </div>
   </section>
+
+  <section class="sec" id="s-pay"><h2>ライバーへの振込</h2><p class="lead">月末に締めて、翌月5日払い。1〜4営業日かかるので、1日に実行するのが目安です。</p><div id="pay"></div></section>
 
   <section class="sec" id="s-money"><h2>ギフト・売上</h2><p class="lead">売上はコインの購入額（カード手数料を引く前）。ギフトは贈られたコインの数です（返金されたものは除く）。</p>
     <div class="grid2">
@@ -394,6 +399,50 @@ addEventListener("resize", () => { if (R && HT.cur) heatDraw(); });
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-hp],[data-hl],[data-hm]"); if (!b) return; const d = b.dataset; if (d.hp) store.set("hp", (HT.p = d.hp)); if (d.hl) store.set("hl", (HT.l = d.hl)); if (d.hm) store.set("hm", (HT.m = d.hm)); heat(); });
 const tabName = (k) => ({ home: "ホーム", dir: "発掘", my: "マイ", dm: "メッセージ", meikan: "名鑑", list: "名鑑", watch: "配信を見る" }[k] || k);
 
+// ---- 振込（2027-01-01） ----
+let PAY = null, payMsg = "", payBusy = false;
+const yen0 = (n) => nf(Math.floor(+n || 0)) + "円";
+async function payApi(b) {
+  const r = await fetch(`${SB_URL}/functions/v1/earn`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify(b) });
+  return r.json().catch(() => ({ error: "server" }));
+}
+async function payLoad() { if (window.REPORT_DEMO) PAY = window.PAY_DEMO || null; else PAY = await payApi({ action: "payout_board" }).catch(() => ({ error: "net" })); payRender(); }
+function payRender() {
+  const el = $("#pay"); if (!el) return; const p = PAY;
+  if (!p) { el.innerHTML = `<p class="empty">読み込み中…</p>`; return; }
+  if (!p.ok) { el.innerHTML = `<p class="pmsg ng">振込の情報を読み込めませんでした（${esc(p.error || "")}）。</p>`; return; }
+  const st = (x) => x.status === "paid" ? `<span class="pill ok">振込済み</span>` : x.status === "failed" ? `<span class="pill ng">失敗</span>` : x.sent ? `<span class="pill">銀行へ送金中</span>` : !x.account ? `<span class="pill ng">口座が使えない</span>` : `<span class="pill">振込待ち</span>`;
+  const short = p.have != null && p.have < p.ready.need, pl = p.plan || {}, iv = { manual: "手動（自動では引き出されない）", weekly: "毎週、自動で引き出し", monthly: "毎月、自動で引き出し", daily: "毎日、自動で引き出し" }[pl.schedule?.interval] || (pl.error ? "確認できませんでした" : "不明");
+  const need = (p.pool || []).filter((x) => x.registered && x.yen >= p.min_yen && x.account !== "ok");
+  el.innerHTML = `${payMsg}<div class="tiles">
+    ${tile("いま振り込める分", yen0(p.ready.total), p.ready.n + "人")}
+    ${tile("運営のStripe残高（使える分）", p.have == null ? "—" : yen0(p.have), short ? "足りません" : "")}
+    ${tile("これから払う分の合計", yen0(p.owed), "未払いの残高すべて")}
+    ${tile("口座の登録待ち", nf(need.length) + "人", `${yen0(p.min_yen)}以上たまっている人`)}</div>
+    ${short ? `<p class="pmsg ng">運営のStripe残高が${yen0(p.ready.need - p.have)}足りません。このままでは1件も振り込まれません。売上が使えるようになるのを待つか、Stripeに入金してください。</p>` : ""}
+    <div class="prow"><button class="pbtn" data-pay="run" ${!p.ready.n || short || payBusy ? "disabled" : ""}>${payBusy ? "処理中…" : p.ready.n ? `${p.ready.n}人に ${yen0(p.ready.total)} を振り込む` : "いま振り込む分はありません"}</button><button class="pbtn sm gray" data-pay="reload">更新</button></div>
+    <p class="note">${p.auto_stop ? "自動の振込は止めています。" : p.first_done ? "自動の振込：<b>入</b>（毎月1〜5日の0:40に、残っている分を振り込みます）" : "最初の1回はこのボタンで振り込みます。銀行への着金が確認できたら、次の月から自動になります。"} ${p.first_done || p.auto_stop ? `<button class="pbtn sm gray" data-pay="auto" data-on="${p.auto_stop ? 1 : 0}">${p.auto_stop ? "自動を再開する" : "自動を止める"}</button>` : ""}</p>
+    <div class="grid2" style="margin-top:12px">
+    ${card("振込の一覧", "新しい順", p.list.length ? `<div class="tscroll"><table class="tbl"><tr><th>ライバー</th><th>月</th><th>取り分</th><th>手数料</th><th>振込額</th><th>状態</th></tr>${p.list.map((x) => `<tr><td>${esc(x.title)}${x.error ? `<br><small style="color:var(--bad);white-space:normal">${esc(x.error)}</small>` : ""}</td><td>${esc(String(x.month).slice(0, 7))}</td><td>${yen0(x.gross)}</td><td>${yen0(x.fee)}</td><td><b>${yen0(x.net)}</b></td><td>${st(x)}${x.status === "failed" ? ` <button class="pbtn sm" data-pay="retry" data-id="${x.id}" ${payBusy ? "disabled" : ""}>やり直す</button>` : ""}</td></tr>`).join("")}</table></div>` : `<p class="empty">まだありません</p>`)}
+    ${card("未払いの残高", "多い順。口座の登録がまだの人の分も、なくならずにたまります", (p.pool || []).length ? `<div class="tscroll"><table class="tbl"><tr><th>ライバー</th><th>残高</th><th>受け取り口座</th></tr>${p.pool.map((x) => `<tr><td>${esc(x.title)}${x.registered ? "" : " <small>（本人登録なし）</small>"}</td><td>${yen0(x.yen)}</td><td>${x.account === "ok" ? "使える" : x.account === "sub" ? "確認中" : x.account === "start" ? "途中" : "未登録"}</td></tr>`).join("")}</table></div>` : `<p class="empty">まだありません</p>`)}
+    ${card("運営の売上の引き出し", "ライバーに払う分まで引き出されないようにする設定", `<p class="note">引き出しの設定：<b>${iv}</b><br>Stripeに残しておく額：<b>${yen0(pl.minimum_balance_by_currency?.jpy || 0)}</b></p><button class="pbtn sm ${p.keep ? "gray" : ""}" data-pay="keep" data-on="${p.keep ? 0 : 1}">${p.keep ? "取り分けをやめる" : "ライバーに払う分を残しておく"}</button><p class="note">${p.keep ? "毎日、これから払う分に合わせて金額を直しています。" : "押すと、自動の引き出しのときに、これから払う分だけStripeに残るようになります。"}</p>`)}
+    ${card("返金などで外した取り分", "カードの返金・不正利用があったギフトの分", (p.voids || []).length ? `<div class="tscroll"><table class="tbl"><tr><th>ライバー</th><th>コイン</th><th>取り分</th><th>理由</th><th>状態</th></tr>${p.voids.map((x) => `<tr><td>${esc(x.title)}</td><td>${nf(x.coins)}</td><td>${yen0(x.yen)}</td><td>${esc(x.reason || "")}</td><td>${x.state === "removed" ? "外した" : `<span class="pill ng">振込のあと</span>`}</td></tr>`).join("")}</table></div>` : `<p class="empty">まだありません</p>`)}</div>`;
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-pay]"); if (!b || payBusy) return; const k = b.dataset.pay, p = PAY; let q = null;
+  if (k === "reload") { payMsg = ""; PAY = null; payRender(); return payLoad(); }
+  if (k === "run") { if (!confirm(`${p.ready.n}人に、合計 ${yen0(p.ready.total)} を振り込みます。\n銀行への振込は、あとから取り消せません。よろしいですか？`)) return; q = { action: "payout_run", n: p.ready.n, total: p.ready.total }; }
+  if (k === "retry") { const x = p.list.find((y) => y.id === +b.dataset.id); if (!x || !confirm(`${x.title} さんへの ${yen0(x.net)} の振込をやり直します。口座の情報が直っていることを確かめてください。よろしいですか？`)) return; q = { action: "payout_retry", id: x.id }; }
+  if (k === "auto") q = { action: "payout_auto", on: b.dataset.on === "1" };
+  if (k === "keep") { if (!confirm(b.dataset.on === "1" ? "運営の売上を自動で引き出すときに、ライバーに払う分をStripeに残すようにします。よろしいですか？" : "取り分けをやめます。よろしいですか？")) return; q = { action: "payout_keep", on: b.dataset.on === "1" }; }
+  if (!q) return;
+  payBusy = true; payRender(); const r = await payApi(q).catch(() => ({ error: "net" })); payBusy = false;
+  const rs = r.results || (r.result ? [r.result] : []), good = rs.filter((x) => x.ok).length, bad = rs.filter((x) => x.error).length;
+  payMsg = r.ok ? `<p class="pmsg ${bad ? "ng" : "ok"}">${rs.length ? `${good}件を銀行へ送りました。${bad ? `${bad}件はうまくいきませんでした。一覧の赤い文字を見てください。` : "着金したら「振込済み」に変わります。"}` : "変更しました。"}</p>`
+    : `<p class="pmsg ng">${{ changed: "見ていた間に人数か金額が変わったので、止めました。新しい金額を確かめて、もう一度押してください。", short: "運営のStripe残高が足りないので、1件も振り込んでいません。", net: "通信が切れました。もう一度押す前に「更新」で状態を確かめてください（二重には振り込まれません）。" }[r.error] || "うまくいきませんでした（" + esc(r.error || "") + "）。"}</p>`;
+  payLoad();
+});
+
 async function load() {
   $("#gate").hidden = false; $("#gate").innerHTML = `<div class="spin"></div><p>読み込み中…</p>`;
   try {
@@ -404,7 +453,7 @@ async function load() {
       if (!r.ok) { $("#gate").innerHTML = /not_admin/.test(d?.message || "") ? `<p>このページは運営だけが見られます。</p>` : `<p>読み込めませんでした（${esc(d?.message || r.status)}）。</p>`; return; }
       R = d;
     }
-    $("#gate").hidden = true; $("#app").hidden = false; render();
+    $("#gate").hidden = true; $("#app").hidden = false; render(); if (PAY) payRender(); else payRender(), payLoad();
   } catch (e) { $("#gate").innerHTML = `<p>読み込めませんでした。通信を確かめて、もう一度開いてください。</p>`; console.error(e); }
 }
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-days]"); if (b) { ST.days = +b.dataset.days; store.set("days", ST.days); load(); } });
