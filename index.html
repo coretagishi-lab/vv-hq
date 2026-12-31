@@ -91,6 +91,12 @@ details.tv{margin-top:6px}details.tv summary{cursor:pointer;color:var(--muted);f
 .hbar .b{height:12px;background:var(--grid);border-radius:4px;overflow:hidden}.hbar .b i{display:block;height:100%;background:var(--s1);border-radius:4px}
 .hbar .n{text-align:right;font-variant-numeric:tabular-nums}
 .empty{color:var(--muted);font-size:13px;padding:10px 0}
+.hgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}@media (min-width:980px){.hgrid{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}
+.hwrap{margin:0 auto;max-height:78vh;overflow:hidden auto;border:1px solid var(--line);border-radius:12px;background:#fff}
+.hin{position:relative;overflow:hidden}.hin iframe{border:0;display:block;transform-origin:0 0;pointer-events:none}.hin canvas{position:absolute;left:0;top:0}
+#hlb span{position:absolute;left:0;right:0;border-top:2px dashed #22202B;color:#fff;font-size:11.5px;font-weight:700;line-height:1}#hlb span::first-line{background:#22202B}
+.hleg{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin:0 0 8px}.hleg i{width:120px;height:8px;border-radius:4px;background:linear-gradient(90deg,rgb(40,90,230),rgb(30,185,170),rgb(250,205,40),rgb(230,40,30))}
+.htbl td:first-child{white-space:normal;min-width:130px;line-height:1.4}
 .note{color:var(--muted);font-size:12px;line-height:1.6;margin:8px 0 0}
 #gate{max-width:420px;margin:80px auto;text-align:center;line-height:1.8}
 .spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--s1);border-radius:50%;animation:sp 1s linear infinite;margin:0 auto 10px}
@@ -197,7 +203,7 @@ function render() {
   <header class="top"><div class="ttl"><h1>Vぶい 運営レポート</h1><span class="at">${esc(R.from === R.to ? md(R.to) : md(R.from) + "〜" + md(R.to))}（日本時間）・${new Date(R.at).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} 時点</span></div>
     <div class="ctl"><div class="seg">${[1, -1, 7, 30, 90, 365].map((d) => `<button data-days="${d}" class="${ST.days === d ? "on" : ""}">${{ 1: "今日", "-1": "昨日", 365: "1年" }[d] || d + "日"}</button>`).join("")}</div>
       <label class="chk"><input type="checkbox" data-excl ${ST.excl ? "checked" : ""}> 運営・テスト用アカウントを外す</label></div>
-    <nav class="nav"><a href="#s-sum">まとめ</a><a href="#s-acc">アクセス</a><a href="#s-reg">登録</a><a href="#s-liv">ライバー</a><a href="#s-lis">リスナー</a><a href="#s-money">ギフト・売上</a><a href="#s-acq">集客</a><a href="#s-lp">VTuber向けLP</a><a href="#s-api">API</a></nav></header>
+    <nav class="nav"><a href="#s-sum">まとめ</a><a href="#s-acc">アクセス</a><a href="#s-reg">登録</a><a href="#s-liv">ライバー</a><a href="#s-lis">リスナー</a><a href="#s-money">ギフト・売上</a><a href="#s-acq">集客</a><a href="#s-lp">VTuber向けLP</a><a href="#s-heat">ヒートマップ</a><a href="#s-api">API</a></nav></header>
 
   <section class="sec" id="s-sum"><h2>まとめ</h2><p class="lead">選んだ期間の合計です（「累計」とあるものは、始めてからの合計）。</p><div class="tiles">
     ${tile("訪問（のべ）", nf(sum(D, "visits")), D.length > 7 ? `直近7日 ${nf(sum(last7, "visits"))}` : "")}
@@ -314,12 +320,78 @@ function render() {
       ${card("LPに来た元", "", hbar(LP.ref || [], (x) => x.k, (x) => +x.n))}</div>` : `<p class="empty">データベースの更新（SQLの再実行）を待っています</p>`}
   </section>
 
+  <section class="sec" id="s-heat"><h2>LPのヒートマップ</h2><p class="lead">LPのどこが押されて、どこがよく見られて、どこで帰ったか。赤いところほど多い場所です。2026/12/31から記録しています。</p>
+    <div class="ctl" style="margin:0 0 10px"><div class="seg">${[["lp_vtuber", "登録者0人でも"], ["lp_join", "助けてください"]].map(([k, l]) => `<button data-hp="${k}">${l}</button>`).join("")}</div>
+      <div class="seg">${[["sp", "スマホ"], ["pc", "パソコン"]].map(([k, l]) => `<button data-hl="${k}">${l}</button>`).join("")}</div>
+      <div class="seg">${[["tap", "押された場所"], ["sec", "よく見られた場所"], ["reach", "どこまで見たか"]].map(([k, l]) => `<button data-hm="${k}">${l}</button>`).join("")}</div></div>
+    <div id="heat"></div></section>
+
   <section class="sec" id="s-api"><h2>YouTubeのAPIの使用量</h2><p class="lead">1日の上限は10,000です。</p>
     <div class="card">${chart(D, [{ k: "api", l: "使った量", c: C1 }], { bar: true })}</div>
     <p class="note">※ アクセスの数字は、運営・テスト用アカウントでログインしたことのある端末を外しています（外すをオフにすると入ります）。ギフト・売上・登録も同じく、テスト用アカウントの分を外しています。</p>
   </section>`;
+  HT.key = ""; heat();
 }
 const btnName = (k) => ({ reg_hero: "最初の画面の登録", peek_hero: "最初の画面の見てみる", reg_last: "最後の登録", peek_last: "最後の見てみる", reg_dock: "下の登録", peek_dock: "下の見てみる", peek_top: "右上のサイトを見る" }[k] || k);
+// ── LPのヒートマップ ── 本物のLPを枠の中に開き（?heat=1・記録されない）、LP側の js/lp-heat.js から区画の位置を受け取って、その上に重ねる
+const HT = { p: store.get("hp", "lp_vtuber"), l: store.get("hl", "sp"), m: store.get("hm", "tap"), data: {}, geo: null, key: "" };
+const LP_ORIGIN = "https://vvbuibui.com", LP_PATH = { lp_vtuber: "/vtuber/", lp_join: "/join/" };
+async function heat() {
+  const box = $("#heat"); if (!box) return;
+  document.querySelectorAll("[data-hp],[data-hl],[data-hm]").forEach((b) => { const d = b.dataset; b.classList.toggle("on", d.hp ? d.hp === HT.p : d.hl ? d.hl === HT.l : d.hm === HT.m); });
+  const dk = `${HT.p}|${ST.days}|${ST.excl}|${R.at}`;
+  if (!HT.data[dk]) {
+    box.innerHTML = `<div class="card"><p class="empty">読み込み中…</p></div>`; HT.key = "";
+    try {
+      if (window.HEAT_DEMO) HT.data[dk] = window.HEAT_DEMO;
+      else {
+        const r = await fetch(`${SB_URL}/rest/v1/rpc/hq_heat`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_days: ST.days, p_excl_test: ST.excl, p_page: HT.p }) });
+        const d = await r.json(); if (!r.ok) throw new Error(d?.code === "PGRST202" ? "wait" : d?.message || r.status); HT.data[dk] = d;
+      }
+    } catch (e) { box.innerHTML = `<div class="card"><p class="empty">${e.message === "wait" ? "データベースの準備（SQLの実行）を待っています。記録はもう始まっています。" : "読み込めませんでした（" + esc(e.message) + "）"}</p></div>`; return; }
+    if (dk !== `${HT.p}|${ST.days}|${ST.excl}|${R.at}`) return heat();
+  }
+  HT.cur = HT.data[dk];
+  const fk = HT.p + HT.l; if (HT.key === fk && $("#hfr")) return heatDraw();
+  HT.key = fk; HT.geo = null; const W = HT.l === "sp" ? 390 : 1280;
+  box.innerHTML = `<div class="hgrid"><div class="card"><div id="hinfo"></div><div class="hwrap" style="max-width:${HT.l === "sp" ? 390 : 1000}px"><div class="hin"><iframe id="hfr" title="LPの見本" loading="lazy" tabindex="-1" src="${LP_ORIGIN}${LP_PATH[HT.p]}?heat=1" style="width:${W}px;height:900px"></iframe><canvas id="hcv"></canvas><div id="hlb"></div></div></div></div><div class="card" id="htb"></div></div>`;
+  heatDraw();
+}
+addEventListener("message", (e) => {
+  const f = $("#hfr"), d = e.data; if (!f || e.source !== f.contentWindow || e.origin !== LP_ORIGIN || d?.lpHeat !== 1 || !Array.isArray(d.blocks) || !(d.h > 0)) return;
+  HT.geo = { ver: String(d.ver), n: +d.n, h: Math.min(+d.h, 30000), blocks: d.blocks.map((b) => ({ x: +b.x, y: +b.y, w: +b.w, h: +b.h, t: String(b.t || "") })) };
+  f.style.height = HT.geo.h + "px"; heatDraw();
+});
+// 0〜1 を 青 → 緑 → 黄 → 赤 に
+const heatRGB = (v) => { const S = [[40, 90, 230], [30, 185, 170], [250, 205, 40], [230, 40, 30]], x = Math.max(0, Math.min(1, v)) * 3, i = Math.min(2, Math.floor(x)), f = x - i; return S[i].map((a, k) => Math.round(a + (S[i + 1][k] - a) * f)); };
+function heatDraw() {
+  const info = $("#hinfo"), wrap = document.querySelector(".hin"), cv = $("#hcv"), f = $("#hfr"), tb = $("#htb"); if (!info || !HT.cur) return;
+  const G = HT.geo, W = HT.l === "sp" ? 390 : 1280, k = Math.min(1, document.querySelector(".hwrap").clientWidth / W);
+  f.style.transform = `scale(${k})`; wrap.style.width = W * k + "px"; wrap.style.height = (G ? G.h : 900) * k + "px"; $("#hlb").innerHTML = "";
+  if (!G) { info.innerHTML = `<p class="sub">LPを開いています…</p>`; tb.innerHTML = `<p class="empty">LPを開いています…</p>`; return; }
+  const all = HT.cur.maps.filter((m) => m.lay === HT.l), M = all.find((m) => m.ver === G.ver), old = all.filter((m) => m.ver !== G.ver).reduce((a, m) => a + m.n, 0);
+  const w = Math.round(W * k), h = Math.round(G.h * k); cv.width = w; cv.height = h; const g = cv.getContext("2d");
+  const oldNote = old ? `<br>区画の並びを変える前のLPの記録 ${nf(old)}台は、位置が合わないので入れていません` : "";
+  if (!M) { info.innerHTML = `<p class="sub">${HT.l === "sp" ? "スマホ" : "パソコン"}の記録は、この期間にまだありません${oldNote}</p>`; tb.innerHTML = `<p class="empty">まだ記録がありません</p>`; return; }
+  const N = G.n, tot = M.taps.reduce((a, t) => a + t[3], 0), left = (i) => M.reach.reduce((a, [r, c]) => a + (r >= i ? c : 0), 0);
+  info.innerHTML = `<p class="sub">見た端末 ${nf(M.n)}台・押した回数 ${nf(tot)}回${M.n < 30 ? "（まだ台数が少ないので、目安として見てください）" : ""}${oldNote}</p><div class="hleg"><span>少ない</span><i></i><span>多い</span></div>`;
+  if (HT.m === "tap") {
+    g.fillStyle = "rgba(20,18,40,.28)"; g.fillRect(0, 0, w, h);
+    const mx = Math.max(1, ...M.taps.map((t) => t[3])), rad = HT.l === "sp" ? 20 : 17, tmp = document.createElement("canvas"); tmp.width = w; tmp.height = h; const q = tmp.getContext("2d", { willReadFrequently: true });
+    M.taps.forEach(([b, x, y, c]) => { const B = G.blocks[b]; if (!B) return; const px = (B.x + (B.w * Math.min(1000, x + 10)) / 1000) * k, py = (B.y + (B.h * Math.min(1000, y + 5)) / 1000) * k, gr = q.createRadialGradient(px, py, 0, px, py, rad), a = 0.35 + 0.65 * (c / mx);
+      gr.addColorStop(0, `rgba(0,0,0,${a})`); gr.addColorStop(1, "rgba(0,0,0,0)"); q.fillStyle = gr; q.fillRect(px - rad, py - rad, rad * 2, rad * 2); });
+    const im = q.getImageData(0, 0, w, h), D = im.data; for (let i = 3; i < D.length; i += 4) { const a = D[i]; if (!a) continue; const c = heatRGB(a / 255); D[i - 3] = c[0]; D[i - 2] = c[1]; D[i - 1] = c[2]; D[i] = Math.min(225, 70 + a * 1.1); } q.putImageData(im, 0, 0); g.drawImage(tmp, 0, 0);
+  } else {
+    const val = (i) => (HT.m === "sec" ? (M.sec[i] || 0) / Math.max(1, left(i)) : left(i) / M.n), n = G.blocks.length * N, mx = HT.m === "sec" ? Math.max(0.001, ...Array.from({ length: n }, (_, i) => val(i))) : 1;
+    const st = []; G.blocks.forEach((B, b) => { for (let j = 0; j < N; j++) st.push([(B.y + (B.h * (j + 0.5)) / N) * k, val(b * N + j) / mx]); }); st.sort((a, b) => a[0] - b[0]);
+    const gr = g.createLinearGradient(0, 0, 0, h); st.forEach(([y, v]) => gr.addColorStop(Math.max(0, Math.min(1, y / h)), `rgba(${heatRGB(v)},.5)`)); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    if (HT.m === "reach") $("#hlb").innerHTML = [0.75, 0.5, 0.25].map((p) => { for (let i = 0; i < n; i++) if (left(i) / M.n < p) { const B = G.blocks[Math.floor(i / N)]; return `<span style="top:${(B.y + (B.h * (i % N)) / N) * k}px">ここまで見た人は${p * 100}%より少ない</span>`; } return ""; }).join("");
+  }
+  const rows = G.blocks.map((B, b) => { const s = [...Array(N).keys()].reduce((a, j) => a + (M.sec[b * N + j] || 0), 0) / N, l = left(b * N); return `<tr><td title="${esc(B.t)}">${b + 1}. ${esc(B.t || "（見出しなし）")}</td><td>${pct(l, M.n)}</td><td>${l ? Math.round((s / l) * 10) / 10 + "秒" : "—"}</td><td>${nf(M.taps.reduce((a, t) => a + (t[0] === b ? t[3] : 0), 0))}</td></tr>`; }).join("");
+  tb.innerHTML = `<h3>区画ごとの数字</h3><p class="sub">「見た人」が急に減るところが、帰った人が多い場所です</p><div class="tscroll" style="max-height:none"><table class="tbl htbl"><tr><th>区画</th><th>見た人</th><th>見た時間（平均）</th><th>押した回数</th></tr>${rows}</table></div><p class="note">※ 下に固定で出る登録ボタンは、この図には入りません（上の「押されたボタン」に出ます）。</p>`;
+}
+addEventListener("resize", () => { if (R && HT.cur) heatDraw(); });
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-hp],[data-hl],[data-hm]"); if (!b) return; const d = b.dataset; if (d.hp) store.set("hp", (HT.p = d.hp)); if (d.hl) store.set("hl", (HT.l = d.hl)); if (d.hm) store.set("hm", (HT.m = d.hm)); heat(); });
 const tabName = (k) => ({ home: "ホーム", dir: "発掘", my: "マイ", dm: "メッセージ", meikan: "名鑑", list: "名鑑", watch: "配信を見る" }[k] || k);
 
 async function load() {
