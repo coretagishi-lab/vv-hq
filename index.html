@@ -183,9 +183,10 @@ function render() {
   const D = R.daily || [], F = R.funnel || {}, Ls = R.listeners || {}, G = R.gift || {}, A = R.acq || {};
   const last7 = D.slice(-7);
   const reg = F.reg || 0;
+  const OB = F.obs_key != null; // データベース側（20261231b）が新しい数え方になっているか。古い間は「追加した」と出さない
   const stepRow = (l, v, base, note) => `<div class="row"><span>${l}${note ? `<br><small style="color:var(--muted)">${note}</small>` : ""}</span><div class="bar"><i style="width:${base ? (v / base) * 100 : 0}%"></i></div><span class="v">${nf(v)}<small>${pct(v, base)}</small></span></div>`;
   const lvRows = (R.livers || []).map((v) => `<tr><td><div class="lv">${v.icon ? `<img src="${esc(v.icon)}" alt="" loading="lazy">` : ""}<span>${esc(v.title)}</span></div></td>
-    <td>${ymd(v.reg)}</td><td>${v.obs ? `<span class="pill ok">済</span>` : `<span class="pill ng">まだ</span>`}</td><td>${nf(v.vv_n)}</td><td>${nf(v.vv_7)}</td><td>${nf(v.vv_30)}</td><td>${ymd(v.vv_last)}</td><td>${nf(v.vv_weeks)}</td>
+    <td>${ymd(v.reg)}</td><td>${OB && v.obs ? `<span class="pill ok">済 ${ymd(v.obs_at || v.obs)}</span>` : v.obs_key || v.obs ? `<span class="pill">${OB ? "URLだけ" : "URLあり"}</span>` : `<span class="pill ng">まだ</span>`}</td><td>${nf(v.vv_n)}</td><td>${nf(v.vv_7)}</td><td>${nf(v.vv_30)}</td><td>${ymd(v.vv_last)}</td><td>${nf(v.vv_weeks)}</td>
     <td>${v.acct === "ok" ? `<span class="pill ok">受取OK</span>` : v.acct === "sub" ? `<span class="pill">確認中</span>` : v.acct === "start" ? `<span class="pill">途中</span>` : `<span class="pill ng">未登録</span>`}</td>
     <td>${nf(v.gifts)}</td><td>${nf(v.coins)}</td><td>${nf(v.gifters)}</td><td>${nf(v.viewers)}</td><td>${nf(v.oshi)}</td><td>${nf(v.sos)}</td><td>${nf(v.subs)}</td></tr>`).join("");
   const pays = (G.payouts || []).map((p) => `<tr><td>${String(p.m).slice(0, 7)}</td><td>${nf(p.n)}</td><td>${nf(p.gross)}円</td><td>${nf(p.net)}円</td><td>${nf(p.paid)}/${nf(p.n)}</td></tr>`).join("");
@@ -203,6 +204,7 @@ function render() {
     ${tile("新しく来た端末", nf(sum(D, "new_uv")), D.length > 7 ? `直近7日 ${nf(sum(last7, "new_uv"))}` : "")}
     ${tile("リスナー登録（累計）", nf(Ls.total), `期間内 +${nf(sum(D, "new_lis"))}`)}
     ${tile("本人登録ライバー（累計）", nf(reg), `期間内 +${nf(sum(D, "new_liv"))}`)}
+    ${OB ? tile("OBSを追加したライバー（累計）", nf(F.obs), `期間内 +${nf(sum(D, "new_obs"))}・本人登録の${pct(F.obs, reg)}`) : ""}
     ${tile("VVでの配信", nf(sum(D, "vv_streams")) + "回", `直近7日に配信した人 ${nf(F.vv7d)}人`)}
     ${tile("VVで配信を見た人（のべ）", nf(sum(D, "vv_viewers")), `ログインしている人`)}
     ${tile("売上（コイン購入）", nf(sum(D, "buy_yen")) + "円", `${nf(sum(D, "buy_n"))}件・${nf(sum(D, "buyers"))}人（のべ）`)}
@@ -224,15 +226,17 @@ function render() {
 
   <section class="sec" id="s-reg"><h2>登録の推移</h2><p class="lead">リスナーとライバーは数の大きさがちがうので、別々のグラフにしています。</p><div class="grid2">
     ${card("リスナー登録の合計", "", chart(D, [{ k: "tot_lis", l: "リスナー（累計）", c: C1 }]))}
-    ${card("本人登録ライバーの合計", "OBS連携・口座登録が済んだ人の合計も", chart(D, [{ k: "tot_liv", l: "本人登録", c: C1 }, { k: "tot_obs", l: "OBS連携ずみ", c: C2 }]))}
+    ${card("本人登録ライバーの合計", OB ? "うち、OBSを追加した人の合計も" : "うち、OBS用のURLを作った人の合計も", chart(D, [{ k: "tot_liv", l: "本人登録", c: C1 }, { k: "tot_obs", l: OB ? "OBSを追加した" : "OBS用のURLを作った", c: C2 }]))}
     ${card("新しいリスナー登録（毎日）", "", chart(D, [{ k: "new_lis", l: "リスナー登録", c: C1 }], { bar: true }))}
     ${card("新しい本人登録ライバー（毎日）", "", chart(D, [{ k: "new_liv", l: "本人登録", c: C1 }], { bar: true }))}
+    ${!OB ? "" : card("新しくOBSを追加したライバー（毎日）", "VぶいをOBSに入れて、初めてつながった日で数えます", chart(D, [{ k: "new_obs", l: "OBSを追加した", c: C1 }], { bar: true }))}
   </div></section>
 
   <section class="sec" id="s-liv"><h2>ライバー</h2><p class="lead">本人登録してから、どこまで進んでいるか。％は本人登録した人のうちの割合です。</p>
     <div class="grid2">${card("登録したあと、どこまで進んだか", F.days_to_vv != null ? `本人登録から初めてVVで配信するまで、平均 ${F.days_to_vv}日` : "", `<div class="fun">
       ${stepRow("本人登録", reg, reg)}
-      ${stepRow("OBSに演出画面をつないだ", F.obs, reg)}
+      ${stepRow("OBS用のURLを作った", OB ? F.obs_key : F.obs, reg, "まだOBSに入れていない人もふくむ")}
+      ${OB ? stepRow("OBSを追加した", F.obs, reg, `OBSと実際につながった人。いまつながっているのは ${nf(F.obs_now)}人`) : ""}
       ${stepRow("VVで1回以上配信", F.vv1, reg, "本人登録のあと")}
       ${stepRow("VVで3回以上配信", F.vv3, reg)}
       ${stepRow("直近30日にVVで配信", F.vv30d, reg)}
@@ -246,7 +250,7 @@ function render() {
       ${card("SOSとヒーロー", "SOSを出した数と、ヒーローとして駆けつけた数", chart(D, [{ k: "sos", l: "SOS", c: C1 }, { k: "hero_join", l: "ヒーロー", c: C2 }], { bar: true }))}
     </div>
     <div class="card" style="margin-top:12px"><h3>ライバーごとの様子</h3><p class="sub">直近30日にVVで配信した回数が多い順。横にスクロールできます</p>
-      ${lvRows ? `<div class="tscroll"><table class="tbl"><tr><th>ライバー</th><th>本人登録</th><th>OBS連携</th><th>VV配信（合計）</th><th>7日</th><th>30日</th><th>最後のVV配信</th><th>VVを使った週</th><th>受け取り口座</th><th>ギフト（個）</th><th>コイン</th><th>贈った人</th><th>VVで見た人</th><th>推し登録</th><th>SOS</th><th>登録者</th></tr>${lvRows}</table></div>` : `<p class="empty">まだいません</p>`}</div>
+      ${lvRows ? `<div class="tscroll"><table class="tbl"><tr><th>ライバー</th><th>本人登録</th><th>OBSを追加</th><th>VV配信（合計）</th><th>7日</th><th>30日</th><th>最後のVV配信</th><th>VVを使った週</th><th>受け取り口座</th><th>ギフト（個）</th><th>コイン</th><th>贈った人</th><th>VVで見た人</th><th>推し登録</th><th>SOS</th><th>登録者</th></tr>${lvRows}</table></div>` : `<p class="empty">まだいません</p>`}</div>
   </section>
 
   <section class="sec" id="s-lis"><h2>リスナー</h2><p class="lead">ログインしているリスナーについて。「動いた」は、Vぶいから配信を開いた・コメントした・ギフトを贈った、のどれかをしたことです。</p>
