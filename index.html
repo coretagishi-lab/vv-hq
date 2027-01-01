@@ -200,17 +200,33 @@ function render() {
     <td>${nf(v.gifts)}</td><td>${nf(v.coins)}</td><td>${nf(v.gifters)}</td><td>${nf(v.viewers)}</td><td>${nf(v.oshi)}</td><td>${nf(v.sos)}</td><td>${nf(v.subs)}</td></tr>`).join("");
   const pays = (G.payouts || []).map((p) => `<tr><td>${String(p.m).slice(0, 7)}</td><td>${nf(p.n)}</td><td>${nf(p.gross)}円</td><td>${nf(p.net)}円</td><td>${nf(p.paid)}/${nf(p.n)}</td></tr>`).join("");
   const visits = A.all || 0;
-  const LP = R.lp;
+  const LP = R.lp, FL = R.flow, DF = FL?.daily || [];
+  // 本サイトに来た人の内訳（足すと全体になる）
+  const CHL = { x: "X（ポストのリンクなど）", lp: "LPから", search: "検索（GoogleやYahoo!など）", youtube: "YouTube", direct: "直接・わからない", other: "そのほか" };
+  const chRows = FL ? Object.keys(CHL).map((k) => ({ k, n: +(FL.ch?.[k] || 0) })).filter((x) => x.n || ["x", "lp", "search"].includes(x.k)).sort((a, b) => b.n - a.n) : [];
 
   $("#app").innerHTML = `
   <header class="top"><div class="ttl"><h1>Vぶい 運営レポート</h1><span class="at">${esc(R.from === R.to ? md(R.to) : md(R.from) + "〜" + md(R.to))}（日本時間）・${new Date(R.at).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} 時点</span></div>
     <div class="ctl"><div class="seg">${[1, -1, 7, 30, 90, 365].map((d) => `<button data-days="${d}" class="${ST.days === d ? "on" : ""}">${{ 1: "今日", "-1": "昨日", 365: "1年" }[d] || d + "日"}</button>`).join("")}</div>
       <label class="chk"><input type="checkbox" data-excl ${ST.excl ? "checked" : ""}> 運営・テスト用アカウントを外す</label></div>
-    <nav class="nav"><a href="#s-sum">まとめ</a><a href="#s-acc">アクセス</a><a href="#s-reg">登録</a><a href="#s-liv">ライバー</a><a href="#s-lis">リスナー</a><a href="#s-pay">振込</a><a href="#s-money">ギフト・売上</a><a href="#s-acq">集客</a><a href="#s-lp">VTuber向けLP</a><a href="#s-heat">ヒートマップ</a><a href="#s-api">API</a></nav></header>
+    <nav class="nav"><a href="#s-flow">本サイトに来た人</a><a href="#s-sum">まとめ</a><a href="#s-acc">アクセス</a><a href="#s-reg">登録</a><a href="#s-liv">ライバー</a><a href="#s-lis">リスナー</a><a href="#s-pay">振込</a><a href="#s-money">ギフト・売上</a><a href="#s-acq">集客</a><a href="#s-lp">VTuber向けLP</a><a href="#s-heat">ヒートマップ</a><a href="#s-api">API</a></nav></header>
 
   <div id="payAlert"></div>
+  <section class="sec" id="s-flow"><h2>本サイトに来た人</h2><p class="lead">本サイト＝Vぶい本体（vvbuibui.com）。LPだけを見て帰った人は入れていません。人数は端末の数です（同じ人がスマホとパソコンで来たら2）。</p>
+    ${FL ? `<div class="tiles">
+    ${tile("本サイトに来た人", nf(FL.main) + "人")}
+    ${tile("うち、検索から", nf(FL.ch?.search || 0) + "人", `本サイトの${pct(FL.ch?.search || 0, FL.main)}${(FL.search_by || []).length ? "・" + FL.search_by.map((x) => `${esc(x.k)} ${nf(x.n)}`).join("、") : ""}`)}
+    ${tile("うち、LPから", nf(FL.ch?.lp || 0) + "人", `本サイトの${pct(FL.ch?.lp || 0, FL.main)}`)}
+    ${tile("LPに来た人", nf(FL.lp) + "人", `本サイトへ進んだのは ${nf(FL.lp_to)}人（${pct(FL.lp_to, FL.lp)}）`)}</div>
+    <div class="grid2" style="margin-top:12px">
+    ${card("どこから来たか", "1人を1つの経路に分けています（足すと全体）。％は本サイトに来た人のうちの割合", `<div class="fun">${chRows.map((x) => stepRow(CHL[x.k], x.n, FL.main, x.k === "direct" ? "URLの直接入力・お気に入り・アプリ内のリンク・配信で名前を聞いて来た人など" : "")).join("")}</div>`)}
+    ${card("LPから本サイトへ", "LPを見てから24時間以内に、同じ端末で本サイトを開いた人", `<div class="fun">${stepRow("LPに来た", FL.lp, FL.lp)}${stepRow("本サイトへ進んだ", FL.lp_to, FL.lp)}</div>${(FL.lp_by || []).length ? `<div class="tscroll"><table class="tbl"><tr><th>LP</th><th>来た人</th><th>進んだ人</th><th>割合</th></tr>${FL.lp_by.map((x) => `<tr><td>${{ lp_vtuber: "登録者0人でも", lp_join: "助けてください" }[x.k] || esc(x.k)}</td><td>${nf(x.n)}</td><td>${nf(x.to)}</td><td>${pct(x.to, x.n)}</td></tr>`).join("")}</table></div>` : ""}`)}
+    ${card("本サイトに来た人（毎日）", "同じ人が2日来たら、両方の日に数えます", chart(DF, [{ k: "main", l: "本サイトに来た人", c: C1 }], { bar: true }))}
+    ${card("LPと検索（毎日）", "", chart(DF, [{ k: "lp", l: "LPに来た人", c: C1 }, { k: "search", l: "検索から本サイトに来た人", c: C2 }], { bar: true }))}</div>` : `<p class="empty">読み込めませんでした。ページを開き直してください。</p>`}
+  </section>
+
   <section class="sec" id="s-sum"><h2>まとめ</h2><p class="lead">選んだ期間の合計です（「累計」とあるものは、始めてからの合計）。</p><div class="tiles">
-    ${tile("訪問（のべ）", nf(sum(D, "visits")), D.length > 7 ? `直近7日 ${nf(sum(last7, "visits"))}` : "")}
+    ${tile("訪問（のべ・LPも入れた合計）", nf(sum(D, "visits")), D.length > 7 ? `直近7日 ${nf(sum(last7, "visits"))}` : "")}
     ${tile("新しく来た端末", nf(sum(D, "new_uv")), D.length > 7 ? `直近7日 ${nf(sum(last7, "new_uv"))}` : "")}
     ${tile("リスナー登録（累計）", nf(Ls.total), `期間内 +${nf(sum(D, "new_lis"))}`)}
     ${tile("本人登録ライバー（累計）", nf(reg), `期間内 +${nf(sum(D, "new_liv"))}`)}
@@ -225,7 +241,7 @@ function render() {
     ${tile("使われていないコイン", nf(G.coins_left), "期限内の残り")}
   </div></section>
 
-  <section class="sec" id="s-acc"><h2>アクセス</h2><p class="lead">「端末」はブラウザ1つを1人として数えます（同じ人がスマホとPCで来たら2）。「訪問」は30分はなれて戻ると1回と数えます。</p><div class="grid2">
+  <section class="sec" id="s-acc"><h2>アクセス（本サイトとLPの合計）</h2><p class="lead">「端末」はブラウザ1つを1人として数えます（同じ人がスマホとPCで来たら2）。「訪問」は30分はなれて戻ると1回と数えます。</p><div class="grid2">
     ${card("来た端末の数（毎日）", "うち、その日に初めて来た端末", chart(D, [{ k: "uv", l: "来た端末", c: C1 }, { k: "new_uv", l: "初めて来た端末", c: C2 }]))}
     ${card("訪問の数（毎日）", "", chart(D, [{ k: "visits", l: "訪問", c: C1 }], { bar: true }))}
     ${card("Vぶいの中で配信を開いた回数", "見る画面を開いた回数", chart(D, [{ k: "watch_open", l: "開いた回数", c: C1 }], { bar: true }))}
@@ -306,7 +322,7 @@ function render() {
 
   <section class="sec" id="s-acq"><h2>集客</h2><p class="lead">期間内の訪問 ${nf(visits)}回が、どこから来たか。</p><div class="grid2">
     ${card("来た元（リンク元）", "direct は、ブックマークやホーム画面のアイコン・アプリ内のリンクなど", hbar(A.ref || [], (x) => x.k, (x) => +x.n))}
-    ${card("キャンペーンのリンク（utm）", "", hbar(A.src || [], (x) => x.k, (x) => +x.n))}
+    ${card("リンクについていた印", "lp_vtuber は、LPのボタンの印です。このリンクがXなどに貼られると、LPを見ていない人もここに入ります。LPからの本当の人数は「本サイトに来た人」を見てください", hbar(A.src || [], (x) => x.k, (x) => +x.n))}
     ${card("最初に開いた画面", "", hbar(A.land || [], (x) => ({ home: "ホーム", card: "ライバーのカード", return: "戻ってきた", watch: "配信を見る画面" }[x.k] || x.k), (x) => +x.n))}
     ${card("使っている機械", `ホーム画面に追加したアプリから ${pct(A.pwa || 0, visits)}`, hbar(A.dev || [], (x) => ({ phone: "スマホ", pc: "パソコン", tablet: "タブレット" }[x.k] || x.k), (x) => +x.n))}
     ${card("よく開かれるタブ", "", hbar(A.tabs || [], (x) => tabName(x.k), (x) => +x.n))}
@@ -317,11 +333,11 @@ function render() {
     ${LP ? `<div class="grid2">${card("LPから先へ進んだ人", `平均 ${LP.avg_sec != null ? LP.avg_sec + "秒" : "—"} いて、平均 ${LP.avg_scroll != null ? LP.avg_scroll + "%" : "—"} までスクロール`, `<div class="fun">
       ${stepRow("LPに来た", LP.visitors, LP.visitors)}
       ${stepRow("ボタンを押した", LP.clicked, LP.visitors)}
-      ${stepRow("Vぶい本体へ行った", LP.to_vv, LP.visitors)}
+      ${stepRow("本サイトへ進んだ", FL ? (FL.lp_by || []).find((x) => x.k === "lp_vtuber")?.to || 0 : 0, LP.visitors, "LPを見てから24時間以内")}
       ${stepRow("VTuberの規約に同意", LP.agree_vt, LP.visitors)}
       ${stepRow("アカウント登録", LP.signup, LP.visitors)}
       ${stepRow("本人登録まで完了", LP.vt_reg, LP.visitors, "12/22から記録")}</div>`)}
-      ${card("LPに来た人・Vぶいへ行った人（毎日）", "", chart(LP.daily || [], [{ k: "visitors", l: "LPに来た人", c: C1 }, { k: "to_vv", l: "Vぶいへ行った人", c: C2 }], { bar: true }))}
+      ${card("LPに来た人・本サイトへ進んだ人（毎日）", "", chart(FL ? DF : [], [{ k: "lp", l: "LPに来た人", c: C1 }, { k: "lp_to", l: "本サイトへ進んだ人", c: C2 }], { bar: true }))}
       ${card("押されたボタン", "回数", hbar(LP.clicks || [], (x) => btnName(x.k), (x) => +x.n))}
       ${card("LPに来た元", "", hbar(LP.ref || [], (x) => x.k, (x) => +x.n))}</div>` : `<p class="empty">データベースの更新（SQLの再実行）を待っています</p>`}
   </section>
@@ -454,10 +470,11 @@ async function load() {
   try {
     if (window.REPORT_DEMO) R = window.REPORT_DEMO;
     else {
+      const fl = fetch(`${SB_URL}/rest/v1/rpc/hq_flow`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_days: ST.days, p_excl_test: ST.excl }) }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
       const r = await fetch(`${SB_URL}/rest/v1/rpc/hq_report`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_days: ST.days, p_excl_test: ST.excl }) });
       const d = await r.json();
       if (!r.ok) { $("#gate").innerHTML = /not_admin/.test(d?.message || "") ? `<p>このページは運営だけが見られます。</p>` : `<p>読み込めませんでした（${esc(d?.message || r.status)}）。</p>`; return; }
-      R = d;
+      R = d; R.flow = await fl;
     }
     $("#gate").hidden = true; $("#app").hidden = false; render(); if (PAY) payRender(); else payRender(), payLoad();
   } catch (e) { $("#gate").innerHTML = `<p>読み込めませんでした。通信を確かめて、もう一度開いてください。</p>`; console.error(e); }
