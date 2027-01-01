@@ -87,7 +87,7 @@ details.tv{margin-top:6px}details.tv summary{cursor:pointer;color:var(--muted);f
 .coh td.c.na{color:transparent}
 .hbar{display:flex;flex-direction:column;gap:6px}
 .hbar .r{display:grid;grid-template-columns:minmax(0,140px) minmax(0,1fr) 70px;gap:8px;align-items:center;font-size:12.5px}
-.hbar .r>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbar .r>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#s-neck .hbar .r{grid-template-columns:minmax(0,190px) minmax(0,1fr) 44px}#s-neck .hbar .r>span:first-child{white-space:normal;line-height:1.4}
 .hbar .b{height:12px;background:var(--grid);border-radius:4px;overflow:hidden}.hbar .b i{display:block;height:100%;background:var(--s1);border-radius:4px}
 .hbar .n{text-align:right;font-variant-numeric:tabular-nums}
 .empty{color:var(--muted);font-size:13px;padding:10px 0}
@@ -104,6 +104,7 @@ details.tv{margin-top:6px}details.tv summary{cursor:pointer;color:var(--muted);f
 .pbtn{font:700 15px var(--f);padding:11px 20px;border-radius:999px;border:0;background:var(--s1);color:#fff;cursor:pointer;min-height:44px}.pbtn[disabled]{opacity:.45;cursor:default}.pbtn.sm{font-size:13px;padding:6px 14px;min-height:34px}.pbtn.gray{background:var(--chip);color:var(--ink)}
 .pmsg{border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.7;margin:10px 0;background:var(--surface)}.pmsg.ng{border-color:var(--bad)}.pmsg.ok{border-color:var(--good)}
 .prow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.nkl{margin:0 0 8px;font-size:12.5px;color:var(--muted);line-height:1.6}.nkl.big{color:var(--bad);font-weight:700}.tbl td.nkb{background:color-mix(in srgb,var(--bad) 16%,transparent)}
 </style>
 </head>
 <body>
@@ -188,6 +189,38 @@ function cohort(list, label) {
       return `<td class="c" style="background:color-mix(in srgb,var(--s1) ${Math.round(p * 70)}%,transparent)" title="${v}/${r.n}">${Math.round(p * 100)}%</td>`; }).join("")}</tr>`).join("")}</table></div>`;
 }
 
+// ---- 登録までの流れ（2027-01-01） ----
+const NK_STEP = ["初めて来た", "何か押した", "登録の画面を開いた", "同意してGoogleへ進んだ", "ログインできた", "登録が終わった"];
+const NK_WHY = ["何も押さずに帰った", "見て回ったが、登録の画面を開かなかった", "登録の画面を開いたが、やめた", "Googleのログインの途中で止まった", "ログインはできたが、登録を終えなかった（前から登録していた人も入ります）"];
+const NK_PL = { app: "Xなど、アプリの中のブラウザ", phone: "スマホのブラウザ（Safariなど）", pc: "パソコン", none: "わからない" };
+const NK_CH = { x: "X", direct: "直接・わからない", lp: "LPから", search: "検索", other: "そのほか" };
+const NK_KIND = { mode: "ホームの切り替え（予約・初配信など）", page_view: "ライバーのカードを開いた", watch_open: "配信を開いた", click_watch: "配信を開いた（カードから）", search: "検索した", seg: "名鑑の切り替え", sort: "並べかえ", terms_agree: "登録の同意", auth_go: "ログイン", share_card: "カードを共有", impression: "発見のカード" };
+const NK_OV = { join: "登録の案内", vtAgree: "登録の同意画面", settings: "設定", nick: "ニックネームの入力", dmThread: "メッセージ" };
+const nkName = (k) => (k.startsWith("tab:") ? `「${tabName(k.slice(4))}」のタブ` : k.startsWith("ov:") ? NK_OV[k.slice(3)] || k.slice(3) : NK_KIND[k] || k);
+function neckHtml() {
+  const N = R.neck; if (!N) return `<p class="empty">読み込めませんでした。ページを開き直してください。</p>`;
+  const get = (g, k) => (N.steps || []).find((x) => x.g === g && x.k === k)?.n, all = get("all", "all"); if (!all || !all[0]) return `<p class="empty">この期間に、初めて来た人はいません</p>`;
+  const loss = all.slice(1).map((v, i) => ({ i, n: all[i] - v })), big = loss.slice(0, 4).sort((a, b) => b.n - a.n)[0];
+  const row = (v, i) => `<div class="row"><span>${NK_STEP[i]}</span><div class="bar"><i style="width:${(v / all[0]) * 100}%"></i></div><span class="v">${nf(v)}<small>${pct(v, all[0])}</small></span></div>${i < 5 ? `<p class="nkl${i === big.i ? " big" : ""}">↓ ${nf(all[i] - all[i + 1])}人が減った（${pct(all[i] - all[i + 1], all[i])}）：${NK_WHY[i]}</p>` : ""}`;
+  const tbl = (g, names) => `<div class="tscroll"><table class="tbl"><tr><th>分け方</th>${NK_STEP.map((x) => `<th>${x}</th>`).join("")}<th>登録率</th></tr>${(N.steps || []).filter((x) => x.g === g).map((x) => `<tr><td>${names[x.k] || esc(x.k)}</td>${x.n.map((v, i) => { const p = i && x.n[i - 1] >= 5 ? v / x.n[i - 1] : null; return `<td${p != null && p < 0.25 ? ` class="nkb"` : ""}>${nf(v)}${i ? `<br><small style="color:var(--muted)">${x.n[i - 1] ? pct(v, x.n[i - 1]) : "—"}</small>` : ""}</td>`; }).join("")}<td><b>${pct(x.n[5], x.n[0])}</b></td></tr>`).join("")}</table></div>`;
+  const app = get("pl", "app"), ro = N.role || {}, lf = (N.left || []).map((x) => ({ k: x.ov ? NK_OV[x.ov] || x.ov : x.w ? "配信を見る画面" : `「${tabName(x.t)}」のタブ`, n: +x.n }));
+  return `<p class="pmsg">いちばん人が減っているのは「<b>${NK_STEP[big.i]} → ${NK_STEP[big.i + 1]}</b>」です（${nf(big.n)}人・${pct(big.n, all[big.i])}が減っています）。</p>
+    ${app && app[3] >= 3 && app[4] / app[3] < 0.3 ? `<p class="pmsg ng"><b>アプリの中のブラウザ</b>で、Googleのログインへ進んだ ${nf(app[3])}人のうち、ログインできたのは ${nf(app[4])}人だけです。Googleが、Xなどのアプリの中でのログインを止めているためです。</p>` : ""}
+    <div class="grid2">
+    ${card("登録までの6つの段階", "期間の中で、本サイトに初めて来た人（端末）だけを追っています。％は初めて来た人のうちの割合", `<div class="fun">${all.map(row).join("")}</div>`)}
+    ${card("初めて来た人と登録（毎日）", "", chart(N.daily || [], [{ k: "n1", l: "初めて来た人", c: C1 }, { k: "n6", l: "登録が終わった人", c: C2 }], { bar: true }))}</div>
+    <div style="margin-top:12px">${card("どこで開いたか", "小さい％は、1つ前の段階から進んだ割合。赤いところは、4人に3人より多く減っているところ。アプリの中のブラウザは1/1の13時半から正確に数えています（それより前は、Xからスマホで来た人をここに入れています）", tbl("pl", NK_PL))}</div>
+    <div style="margin-top:12px">${card("どこから来たか", "見方は上と同じです", tbl("ch", NK_CH))}</div>
+    <div class="grid2" style="margin-top:12px">
+    ${card("何も押さずに帰った人が、いた時間", `${nf(all[0] - all[1])}人。短いほど、最初の画面で帰っています`, hbar(N.idle || [], (x) => x.k, (x) => +x.n))}
+    ${card("最初に押したところ", "カッコは、そのあと登録が終わった人", hbar(N.first || [], (x) => `${nkName(x.k)}（${nf(x.reg)}人）`, (x) => +x.n))}
+    ${card("ログインしなかった人が、最後にいた画面", "", hbar(lf, (x) => x.k, (x) => x.n))}
+    ${card("リスナーとVTuber", "Googleへ進んだ人のうち、登録が終わった人", `<div class="fun">${stepRowNk("VTuberで進んだ", ro.vt, ro.vt)}${stepRowNk("└ 登録が終わった", ro.vt_ok, ro.vt)}${stepRowNk("リスナーなどで進んだ", ro.li, ro.li)}${stepRowNk("└ 登録が終わった", ro.li_ok, ro.li)}</div>`)}
+    ${card("Googleのログインの結果（回数）", "1/1の13時半から記録しています。「戻ってこない」は、Googleの画面で止まったか、自分でやめた回数です", (N.auth || []).length ? `<div class="tscroll"><table class="tbl"><tr><th>開いた場所</th><th>進んだ</th><th>できた</th><th>エラー</th><th>戻ってこない</th></tr>${N.auth.map((x) => `<tr><td>${{ web: "ふつうのブラウザ", x: "Xのアプリの中", line: "LINEのアプリの中", insta: "Instagramのアプリの中", fb: "Facebookのアプリの中", app: "ほかのアプリの中" }[x.k] || esc(x.k)}</td><td>${nf(x.go)}</td><td>${nf(x.ok)}</td><td>${nf(x.ng)}</td><td>${nf(Math.max(0, x.go - x.ok - x.ng))}</td></tr>`).join("")}</table></div>` : `<p class="empty">まだありません</p>`)}
+    ${card("本人登録で出たエラー（人数）", "1/1の13時半から記録しています", hbar(N.claim_ng || [], (x) => ({ no_channel: "YouTubeのチャンネルがないアカウントだった", no_scope: "YouTubeの表示を許可しなかった" }[x.k] || x.k), (x) => +x.n))}</div>`;
+}
+const stepRowNk = (l, v, base) => `<div class="row"><span>${l}</span><div class="bar"><i style="width:${base ? (v / base) * 100 : 0}%"></i></div><span class="v">${nf(v || 0)}<small>${pct(v || 0, base)}</small></span></div>`;
+
 function render() {
   const D = R.daily || [], F = R.funnel || {}, Ls = R.listeners || {}, G = R.gift || {}, A = R.acq || {};
   const last7 = D.slice(-7);
@@ -209,7 +242,7 @@ function render() {
   <header class="top"><div class="ttl"><h1>Vぶい 運営レポート</h1><span class="at">${esc(R.from === R.to ? md(R.to) : md(R.from) + "〜" + md(R.to))}（日本時間）・${new Date(R.at).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} 時点</span></div>
     <div class="ctl"><div class="seg">${[1, -1, 7, 30, 90, 365].map((d) => `<button data-days="${d}" class="${ST.days === d ? "on" : ""}">${{ 1: "今日", "-1": "昨日", 365: "1年" }[d] || d + "日"}</button>`).join("")}</div>
       <label class="chk"><input type="checkbox" data-excl ${ST.excl ? "checked" : ""}> 運営・テスト用アカウントを外す</label></div>
-    <nav class="nav"><a href="#s-flow">本サイトに来た人</a><a href="#s-sum">まとめ</a><a href="#s-acc">アクセス</a><a href="#s-reg">登録</a><a href="#s-liv">ライバー</a><a href="#s-lis">リスナー</a><a href="#s-pay">振込</a><a href="#s-money">ギフト・売上</a><a href="#s-acq">集客</a><a href="#s-lp">VTuber向けLP</a><a href="#s-heat">ヒートマップ</a><a href="#s-api">API</a></nav></header>
+    <nav class="nav"><a href="#s-flow">本サイトに来た人</a><a href="#s-neck">登録までの流れ</a><a href="#s-sum">まとめ</a><a href="#s-acc">アクセス</a><a href="#s-reg">登録</a><a href="#s-liv">ライバー</a><a href="#s-lis">リスナー</a><a href="#s-pay">振込</a><a href="#s-money">ギフト・売上</a><a href="#s-acq">集客</a><a href="#s-lp">VTuber向けLP</a><a href="#s-heat">ヒートマップ</a><a href="#s-api">API</a></nav></header>
 
   <div id="payAlert"></div>
   <section class="sec" id="s-flow"><h2>本サイトに来た人</h2><p class="lead">本サイト＝Vぶい本体（vvbuibui.com）。LPだけを見て帰った人は入れていません。人数は端末の数です（同じ人がスマホとパソコンで来たら2）。</p>
@@ -224,6 +257,8 @@ function render() {
     ${card("本サイトに来た人（毎日）", "同じ人が2日来たら、両方の日に数えます", chart(DF, [{ k: "main", l: "本サイトに来た人", c: C1 }], { bar: true }))}
     ${card("LPと検索（毎日）", "", chart(DF, [{ k: "lp", l: "LPに来た人", c: C1 }, { k: "search", l: "検索から本サイトに来た人", c: C2 }], { bar: true }))}</div>` : `<p class="empty">読み込めませんでした。ページを開き直してください。</p>`}
   </section>
+
+  <section class="sec" id="s-neck"><h2>登録までの流れ（どこで減っているか）</h2><p class="lead">初めて本サイトに来た人が、登録が終わるまでのどこで帰ったか。</p>${neckHtml()}</section>
 
   <section class="sec" id="s-sum"><h2>まとめ</h2><p class="lead">選んだ期間の合計です（「累計」とあるものは、始めてからの合計）。</p><div class="tiles">
     ${tile("訪問（のべ・LPも入れた合計）", nf(sum(D, "visits")), D.length > 7 ? `直近7日 ${nf(sum(last7, "visits"))}` : "")}
@@ -414,7 +449,7 @@ function heatDraw() {
 }
 addEventListener("resize", () => { if (R && HT.cur) heatDraw(); });
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-hp],[data-hl],[data-hm]"); if (!b) return; const d = b.dataset; if (d.hp) store.set("hp", (HT.p = d.hp)); if (d.hl) store.set("hl", (HT.l = d.hl)); if (d.hm) store.set("hm", (HT.m = d.hm)); heat(); });
-const tabName = (k) => ({ home: "ホーム", dir: "発掘", my: "マイ", dm: "メッセージ", meikan: "名鑑", list: "名鑑", watch: "配信を見る" }[k] || k);
+const tabName = (k) => ({ home: "ホーム", discover: "発掘", dir: "名鑑", my: "マイ", msg: "メッセージ", dm: "メッセージ", meikan: "名鑑", list: "名鑑", watch: "配信を見る" }[k] || k);
 
 // ---- 振込（2027-01-01） ----
 let PAY = null, payMsg = "", payBusy = false;
@@ -470,11 +505,12 @@ async function load() {
   try {
     if (window.REPORT_DEMO) R = window.REPORT_DEMO;
     else {
+      const nk = fetch(`${SB_URL}/rest/v1/rpc/hq_neck`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_days: ST.days, p_excl_test: ST.excl }) }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
       const fl = fetch(`${SB_URL}/rest/v1/rpc/hq_flow`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_days: ST.days, p_excl_test: ST.excl }) }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
       const r = await fetch(`${SB_URL}/rest/v1/rpc/hq_report`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_days: ST.days, p_excl_test: ST.excl }) });
       const d = await r.json();
       if (!r.ok) { $("#gate").innerHTML = /not_admin/.test(d?.message || "") ? `<p>このページは運営だけが見られます。</p>` : `<p>読み込めませんでした（${esc(d?.message || r.status)}）。</p>`; return; }
-      R = d; R.flow = await fl;
+      R = d; R.flow = await fl; R.neck = await nk;
     }
     $("#gate").hidden = true; $("#app").hidden = false; render(); if (PAY) payRender(); else payRender(), payLoad();
   } catch (e) { $("#gate").innerHTML = `<p>読み込めませんでした。通信を確かめて、もう一度開いてください。</p>`; console.error(e); }
