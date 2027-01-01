@@ -105,6 +105,7 @@ details.tv{margin-top:6px}details.tv summary{cursor:pointer;color:var(--muted);f
 .pmsg{border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.7;margin:10px 0;background:var(--surface)}.pmsg.ng{border-color:var(--bad)}.pmsg.ok{border-color:var(--good)}
 .prow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
 .nkl{margin:0 0 8px;font-size:12.5px;color:var(--muted);line-height:1.6}.nkl.big{color:var(--bad);font-weight:700}.tbl td.nkb{background:color-mix(in srgb,var(--bad) 16%,transparent)}
+.tbl.lk td:first-child{white-space:normal;word-break:break-all;min-width:170px;max-width:420px}
 </style>
 </head>
 <body>
@@ -189,6 +190,16 @@ function cohort(list, label) {
       return `<td class="c" style="background:color-mix(in srgb,var(--s1) ${Math.round(p * 70)}%,transparent)" title="${v}/${r.n}">${Math.round(p * 100)}%</td>`; }).join("")}</tr>`).join("")}</table></div>`;
 }
 
+// ---- Xのリンク別（2027-01-01） ----
+function linksHtml() {
+  const L = R.links; if (!L) return `<p class="empty">読み込めませんでした。ページを開き直してください。</p>`;
+  const url = (x) => { const q = [["utm_source", x.src], ["utm_medium", x.med], ["utm_campaign", x.cmp], ["utm_content", x.cnt]].filter((a) => a[1]).map((a) => a.join("=")).join("&"); return "vvbuibui.com/" + (x.pg === "lp" ? "vtuber/" : "") + (q ? "?" + q : ""); };
+  const all = (L.links || []); if (!all.length) return `<p class="empty">この期間に、Xから来た人はいません</p>`;
+  const H = Array.from({ length: 24 }, (_, h) => ({ h, n: +((L.hours || []).find((x) => +x.h === h)?.n || 0) }));
+  return card("アドレスごとの人数", "「登録」は、そのリンクから来たあとに登録が終わった人。投稿ごとに分けて見たいときは、投稿のアドレスの最後に &utm_content=好きな英数字 を足すと、ここに別の行で出ます。「広告」は1/1の14時から記録しています", `<div class="tscroll"><table class="tbl lk"><tr><th>貼ってあったアドレス</th><th>来た人</th><th>登録</th><th>開いたページ</th><th>広告</th><th>最初</th><th>最後</th></tr>${all.map((x) => `<tr><td>${esc(url(x))}</td><td><b>${nf(x.n)}</b></td><td>${nf(x.reg)}</td><td>${x.pg === "lp" ? "LP" : "本サイト"}</td><td>${x.ad ? "広告" : "—"}</td><td>${esc(x.first)}</td><td>${esc(x.last)}</td></tr>`).join("")}</table></div>`)
+    + `<div class="grid2" style="margin-top:12px">${card("Xから来た時間（日本時間）", "", hbar(H.filter((x) => x.n), (x) => `${x.h}時台`, (x) => x.n))}${(L.posts || []).length ? card("Xの短縮アドレス", "t.co/ のあとの番号。わかった人の分だけです", hbar(L.posts, (x) => "t.co/" + x.rp, (x) => +x.n)) : ""}</div>`;
+}
+
 // ---- 登録までの流れ（2027-01-01） ----
 const NK_STEP = ["初めて来た", "何か押した", "登録の画面を開いた", "同意してGoogleへ進んだ", "ログインできた", "登録が終わった"];
 const NK_WHY = ["何も押さずに帰った", "見て回ったが、登録の画面を開かなかった", "登録の画面を開いたが、やめた", "Googleのログインの途中で止まった", "ログインはできたが、登録を終えなかった（前から登録していた人も入ります）"];
@@ -242,7 +253,7 @@ function render() {
   <header class="top"><div class="ttl"><h1>Vぶい 運営レポート</h1><span class="at">${esc(R.from === R.to ? md(R.to) : md(R.from) + "〜" + md(R.to))}（日本時間）・${new Date(R.at).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} 時点</span></div>
     <div class="ctl"><div class="seg">${[1, -1, 7, 30, 90, 365].map((d) => `<button data-days="${d}" class="${ST.days === d ? "on" : ""}">${{ 1: "今日", "-1": "昨日", 365: "1年" }[d] || d + "日"}</button>`).join("")}</div>
       <label class="chk"><input type="checkbox" data-excl ${ST.excl ? "checked" : ""}> 運営・テスト用アカウントを外す</label></div>
-    <nav class="nav"><a href="#s-flow">本サイトに来た人</a><a href="#s-neck">登録までの流れ</a><a href="#s-sum">まとめ</a><a href="#s-acc">アクセス</a><a href="#s-reg">登録</a><a href="#s-liv">ライバー</a><a href="#s-lis">リスナー</a><a href="#s-pay">振込</a><a href="#s-money">ギフト・売上</a><a href="#s-acq">集客</a><a href="#s-lp">VTuber向けLP</a><a href="#s-heat">ヒートマップ</a><a href="#s-api">API</a></nav></header>
+    <nav class="nav"><a href="#s-flow">本サイトに来た人</a><a href="#s-links">Xのリンク別</a><a href="#s-neck">登録までの流れ</a><a href="#s-sum">まとめ</a><a href="#s-acc">アクセス</a><a href="#s-reg">登録</a><a href="#s-liv">ライバー</a><a href="#s-lis">リスナー</a><a href="#s-pay">振込</a><a href="#s-money">ギフト・売上</a><a href="#s-acq">集客</a><a href="#s-lp">VTuber向けLP</a><a href="#s-heat">ヒートマップ</a><a href="#s-api">API</a></nav></header>
 
   <div id="payAlert"></div>
   <section class="sec" id="s-flow"><h2>本サイトに来た人</h2><p class="lead">本サイト＝Vぶい本体（vvbuibui.com）。LPだけを見て帰った人は入れていません。人数は端末の数です（同じ人がスマホとパソコンで来たら2）。</p>
@@ -257,6 +268,8 @@ function render() {
     ${card("本サイトに来た人（毎日）", "同じ人が2日来たら、両方の日に数えます", chart(DF, [{ k: "main", l: "本サイトに来た人", c: C1 }], { bar: true }))}
     ${card("LPと検索（毎日）", "", chart(DF, [{ k: "lp", l: "LPに来た人", c: C1 }, { k: "search", l: "検索から本サイトに来た人", c: C2 }], { bar: true }))}</div>` : `<p class="empty">読み込めませんでした。ページを開き直してください。</p>`}
   </section>
+
+  <section class="sec" id="s-links"><h2>Xのどのリンクから来たか</h2><p class="lead">Xから来た人を、投稿に貼ってあったアドレスごとに分けています。本サイトとLPの両方を入れています。</p>${linksHtml()}</section>
 
   <section class="sec" id="s-neck"><h2>登録までの流れ（どこで減っているか）</h2><p class="lead">初めて本サイトに来た人が、登録が終わるまでのどこで帰ったか。</p>${neckHtml()}</section>
 
@@ -505,12 +518,14 @@ async function load() {
   try {
     if (window.REPORT_DEMO) R = window.REPORT_DEMO;
     else {
+      const FN = (n) => fetch(`${SB_URL}/rest/v1/rpc/${n}`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_days: ST.days, p_excl_test: ST.excl }) }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+      const lk = FN("hq_links");
       const nk = fetch(`${SB_URL}/rest/v1/rpc/hq_neck`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_days: ST.days, p_excl_test: ST.excl }) }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
       const fl = fetch(`${SB_URL}/rest/v1/rpc/hq_flow`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_days: ST.days, p_excl_test: ST.excl }) }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
       const r = await fetch(`${SB_URL}/rest/v1/rpc/hq_report`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_days: ST.days, p_excl_test: ST.excl }) });
       const d = await r.json();
       if (!r.ok) { $("#gate").innerHTML = /not_admin/.test(d?.message || "") ? `<p>このページは運営だけが見られます。</p>` : `<p>読み込めませんでした（${esc(d?.message || r.status)}）。</p>`; return; }
-      R = d; R.flow = await fl; R.neck = await nk;
+      R = d; R.flow = await fl; R.neck = await nk; R.links = await lk;
     }
     $("#gate").hidden = true; $("#app").hidden = false; render(); if (PAY) payRender(); else payRender(), payLoad();
   } catch (e) { $("#gate").innerHTML = `<p>読み込めませんでした。通信を確かめて、もう一度開いてください。</p>`; console.error(e); }
