@@ -105,6 +105,7 @@ details.tv{margin-top:6px}details.tv summary{cursor:pointer;color:var(--muted);f
 .pmsg{border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.7;margin:10px 0;background:var(--surface)}.pmsg.ng{border-color:var(--bad)}.pmsg.ok{border-color:var(--good)}
 .prow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
 .nkl{margin:0 0 8px;font-size:12.5px;color:var(--muted);line-height:1.6}.nkl.big{color:var(--bad);font-weight:700}.tbl td.nkb{background:color-mix(in srgb,var(--bad) 16%,transparent)}
+.tscroll.rg{max-height:none}.rg .tbl th,.rg .tbl td{text-align:left}.rg .tbl td:first-child{white-space:normal;min-width:150px}.rg a{color:var(--s1)}
 .tbl.lk td:first-child{white-space:normal;word-break:break-all;min-width:170px;max-width:420px}
 </style>
 </head>
@@ -254,7 +255,7 @@ function render() {
   <header class="top"><div class="ttl"><h1>Vぶい 運営レポート</h1><span class="at">${esc(R.from === R.to ? md(R.to) : md(R.from) + "〜" + md(R.to))}（日本時間）・${new Date(R.at).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} 時点</span></div>
     <div class="ctl"><div class="seg">${[1, -1, 7, 30, 90, 365].map((d) => `<button data-days="${d}" class="${ST.days === d ? "on" : ""}">${{ 1: "今日", "-1": "昨日", 365: "1年" }[d] || d + "日"}</button>`).join("")}</div>
       <label class="chk"><input type="checkbox" data-excl ${ST.excl ? "checked" : ""}> 運営・テスト用アカウントを外す</label></div>
-    <nav class="nav"><a href="#s-flow">本サイトに来た人</a><a href="#s-links">Xのリンク別</a><a href="#s-neck">登録までの流れ</a><a href="#s-sum">まとめ</a><a href="#s-acc">アクセス</a><a href="#s-reg">登録</a><a href="#s-liv">ライバー</a><a href="#s-lis">リスナー</a><a href="#s-pay">振込</a><a href="#s-money">ギフト・売上</a><a href="#s-acq">集客</a><a href="#s-lp">VTuber向けLP</a><a href="#s-heat">ヒートマップ</a><a href="#s-api">API</a></nav></header>
+    <nav class="nav"><a href="#s-flow">本サイトに来た人</a><a href="#s-links">Xのリンク別</a><a href="#s-neck">登録までの流れ</a><a href="#s-sum">まとめ</a><a href="#s-acc">アクセス</a><a href="#s-reg">登録</a><a href="#s-liv">ライバー</a><a href="#s-lis">リスナー</a><a href="#s-pay">振込</a><a href="#s-money">ギフト・売上</a><a href="#s-acq">集客</a><a href="#s-lp">VTuber向けLP</a><a href="#s-heat">ヒートマップ</a><a href="#s-api">API</a><a href="#s-regs">登録VTuberの一覧</a></nav></header>
 
   <div id="payAlert"></div>
   <section class="sec" id="s-flow"><h2>本サイトに来た人</h2><p class="lead">本サイト＝Vぶい本体（vvbuibui.com）。LPだけを見て帰った人は入れていません。人数は端末の数です（同じ人がスマホとパソコンで来たら2）。</p>
@@ -400,8 +401,21 @@ function render() {
   <section class="sec" id="s-api"><h2>YouTubeのAPIの使用量</h2><p class="lead">1日の上限は10,000です。</p>
     <div class="card">${chart(D, [{ k: "api", l: "使った量", c: C1 }], { bar: true })}</div>
     <p class="note">※ アクセスの数字は、運営・テスト用アカウントでログインしたことのある端末を外しています（外すをオフにすると入ります）。ギフト・売上・登録も同じく、テスト用アカウントの分を外しています。</p>
-  </section>`;
+  </section>
+
+  ${regsHtml(R.regs)}`;
   HT.key = ""; heat();
+}
+// ── 本人登録ライバーの一覧（2027-01-02 田岸さん）── ふわがXで声をかけるとき、OBS連携の「まだ／ずみ」を見分けるため。画面の期間に関係なく、いま登録している全員
+function regsHtml(g) {
+  const L = g?.list || [], ok = L.filter((x) => x.obs), no = L.filter((x) => !x.obs);
+  const X = (x) => (x.x ? `<a href="https://x.com/${encodeURIComponent(x.x)}" target="_blank" rel="noopener">@${esc(x.x)}</a>${x.xs === "desc" ? " <small>（説明文から）</small>" : ""}` : `<small>わからない</small>`);
+  const tb = (a, done) => (a.length ? `<div class="tscroll rg"><table class="tbl"><tr><th>VTuber名</th><th>Xのアカウント</th><th>YouTubeのアカウント</th><th>OBS連携</th><th>本人登録した日</th>${done ? "<th>OBSをつないだ日</th><th>最後につながった日</th>" : ""}</tr>${a.map((x) => `<tr><td>${esc(x.title)}</td><td>${X(x)}</td><td><a href="https://www.youtube.com/channel/${encodeURIComponent(x.id)}" target="_blank" rel="noopener">${esc(x.handle || "チャンネル")}</a></td><td>${done ? "連携済み" : "まだ"}</td><td>${ymd(x.reg)}</td>${done ? `<td>${ymd(x.obs)}</td><td>${ymd(x.obs_last)}</td>` : ""}</tr>`).join("")}</table></div>` : `<p class="empty">いません</p>`);
+  return `<section class="sec" id="s-regs"><h2>本人登録しているVTuberの一覧</h2><p class="lead">いま本人登録している全員（${L.length}人）。このページを開くたびに最新になります。上で選んだ期間とは関係ありません。</p>
+    ${g ? `<div class="card"><h3>OBS連携がまだの人（${no.length}人）</h3><p class="sub">本人登録だけしている人。新しく登録した順</p>${tb(no, false)}</div>
+    <div class="card" style="margin-top:12px"><h3>OBS連携が済んでいる人（${ok.length}人）</h3><p class="sub">1回でもOBSとつながったことがある人。新しく登録した順</p>${tb(ok, true)}</div>
+    <p class="note">※ Xのアカウントは、本人がVぶいに入れたもの。入れていない人は、YouTubeの説明文かVぶいの自己紹介にXのリンクがあれば「（説明文から）」と付けて出しています。どちらもない人は「わからない」です。</p>` : `<div class="card"><p class="empty">一覧を読み込めませんでした。開き直してください。</p></div>`}
+  </section>`;
 }
 const btnName = (k) => ({ reg_hero: "最初の画面の登録", peek_hero: "最初の画面の見てみる", reg_last: "最後の登録", peek_last: "最後の見てみる", reg_dock: "下の登録", peek_dock: "下の見てみる", peek_top: "右上のサイトを見る" }[k] || k);
 // ── LPのヒートマップ ── 本物のLPを枠の中に開き（?heat=1・記録されない）、LP側の js/lp-heat.js から区画の位置を受け取って、その上に重ねる
@@ -520,13 +534,13 @@ async function load() {
     if (window.REPORT_DEMO) R = window.REPORT_DEMO;
     else {
       const FN = (n) => fetch(`${SB_URL}/rest/v1/rpc/${n}`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_days: ST.days, p_excl_test: ST.excl }) }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
-      const lk = FN("hq_links");
+      const lk = FN("hq_links"), rg = FN("hq_regs");
       const nk = fetch(`${SB_URL}/rest/v1/rpc/hq_neck`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_days: ST.days, p_excl_test: ST.excl }) }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
       const fl = fetch(`${SB_URL}/rest/v1/rpc/hq_flow`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_days: ST.days, p_excl_test: ST.excl }) }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
       const r = await fetch(`${SB_URL}/rest/v1/rpc/hq_report`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_days: ST.days, p_excl_test: ST.excl }) });
       const d = await r.json();
       if (!r.ok) { $("#gate").innerHTML = /not_admin/.test(d?.message || "") ? `<p>このページは運営だけが見られます。</p>` : `<p>読み込めませんでした（${esc(d?.message || r.status)}）。</p>`; return; }
-      R = d; R.flow = await fl; R.neck = await nk; R.links = await lk;
+      R = d; R.flow = await fl; R.neck = await nk; R.links = await lk; R.regs = await rg;
     }
     $("#gate").hidden = true; $("#app").hidden = false; render(); if (PAY) payRender(); else payRender(), payLoad();
   } catch (e) { $("#gate").innerHTML = `<p>読み込めませんでした。通信を確かめて、もう一度開いてください。</p>`; console.error(e); }
